@@ -94,3 +94,8 @@ body.expanded{overflow:hidden}
 @media(max-width:1080px){.modes button{font-size:.87rem}.player:has(.nine){min-height:78px}}
 @media(max-width:520px){.modes button{height:69px}.modes svg:not(.brand){width:42px}#frames.nine{gap:2px}#frames.nine button{border-radius:4px}.player:has(.nine){min-height:62px;gap:2%;padding:11px 2%}}
 @media(max-width:355px){.modes{gap:3px}.config{padding:15px}.modes button{font-size:.8rem}}
+#timeline{display:flex;align-items:center;gap:15px;flex:1;min-width:0}
+#seek{margin:0;min-width:0;flex:1}
+#position{font-size:.86rem;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--grey)}
+#gifNote{color:#766351;font-size:.87rem;margin-top:-15px}
+@media(max-width:520px){#timeline{gap:8px}#position{font-size:.8rem}#gifNote{margin-top:-10px}}

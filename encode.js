@@ -1,4 +1,4 @@
-importScripts('motion.js');
+importScripts('motion.js','gif.js?v=3');
 // A shared adaptive palette avoids color flicker between frames.
 function quantize(src){
  const bins=new Uint32Array(32768),sums=new Float64Array(32768*3);
@@ -79,4 +79,42 @@ function encode({src,w,h,mode,power,fps,bg,jitter}){
  }
  add(59);return new Blob(parts,{type:'image/gif'})
 }
-self.onmessage=({data})=>{try{postMessage({blob:encode(data)})}catch(e){postMessage({error:e.message})}};
+function preview(gif){
+ if(gif.items.length===1){postMessage({single:true});return}
+ const delays=gif.items.map(f=>f.delay);
+ schedule(delays,3,1,1);
+ const scale=Math.min(1,1600/Math.max(gif.width,gif.height));
+ const ratio=Math.min(1,600/Math.max(gif.width,gif.height),Math.sqrt(11000000/(delays.length*gif.width*gif.height)));
+ const w=Math.max(1,Math.round(gif.width*ratio)),h=Math.max(1,Math.round(gif.height*ratio)),images=[];
+ for(const pixels of gifPixels(gif,w,h))images.push(pixels.slice());
+ postMessage({images,delays,w,h,width:Math.max(1,Math.round(gif.width*scale)),height:Math.max(1,Math.round(gif.height*scale)),reduced:scale<1},images.map(x=>x.buffer))
+}
+function animate({buffer,w,h,mode,power,fps,bg,jitter}){
+ const gif=readGIF(buffer),plan=schedule(gif.items.map(f=>f.delay),mode,fps,power);
+ const parts=[],le=n=>[n&255,n>>8],add=(...bytes)=>parts.push(Uint8Array.from(bytes));
+ parts.push('GIF89a');add(...le(w),...le(h),240,0,0,0,0,0,255,255,255);
+ add(33,255,11);parts.push('NETSCAPE2.0');add(3,1,0,0,0);
+ const iter=gifPixels(gif,w,h);
+ let last=-1,src,palette,total=0;
+ for(let k=0;k<plan.length;k++){
+  const {src:i,fx,delay}=plan[k];
+  if(last!==i){src=solid(iter.next().value,bg);last=i;palette=null}
+  const data=warp(src,w,h,mode,power,fx,bg,jitter);
+  if(!palette)palette=quantize(mode===3&&bg?data:src);
+  add(33,249,4,9,...le(delay),0,0,44,0,0,0,0,...le(w),...le(h),135);
+  parts.push(palette.pal);add(8);
+  const bytes=lzw(palette.indices(data));
+  total+=bytes.length+768;
+  if(total>150000000)throw Error('저장할 GIF가 너무 커요. 짧거나 작은 움짤로 시도해 주세요.');
+  const chunks=new Uint8Array(bytes.length+Math.ceil(bytes.length/255)+1);
+  let at=0;for(let i=0;i<bytes.length;i+=255){const chunk=bytes.subarray(i,i+255);chunks[at++]=chunk.length;chunks.set(chunk,at);at+=chunk.length}
+  parts.push(chunks);postMessage({progress:k+1,count:plan.length})
+ }
+ add(59);return new Blob(parts,{type:'image/gif'})
+}
+self.onmessage=({data})=>{
+ try{
+  if(data.preview){preview(readGIF(data.buffer));return}
+  postMessage({blob:data.buffer?animate(data):encode(data)})
+ }catch(e){postMessage({error:e.message})}
+}
