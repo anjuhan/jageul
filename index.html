@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffaf0">
+<title>자글자글 · 손그림 움짤 메이커</title>
+<meta name="description" content="그림 한 장에 자글자글 떨리거나 됴잉됴잉 튀는 효과를 넣고 투명 GIF로 저장해 보세요.">
+<link rel="icon" href="spark.svg">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V5.5A1.5 1.5 0 0 1 4.5 4h5L12 7h7a1.5 1.5 0 0 1 1.5 1.5v2M3 18l2.6-6.7a1.6 1.6 0 0 1 1.5-1h14a1 1 0 0 1 .95 1.3L19.5 19a1.5 1.5 0 0 1-1.4 1H4.5C3.4 20 2.6 19 3 18Z"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9.2 9a2.8 2.8 0 1 1 4.3 2.45c-1 .6-1.5 1-1.5 2.15m0 3.1h.01"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.8 7M3 4v6h6"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 3v18M8 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3M16 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/></symbol>
+<symbol id="i-adjust" viewBox="0 0 24 24"><path d="M3 7h2m6 0h10M3 17h10m6 0h2"/><circle cx="8" cy="7" r="2.8"/><circle cx="16" cy="17" r="2.8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v1"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l12-7Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M8 5.5v13M16 5.5v13"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 19 5-5 2.5 2.5 5-6 5 6"/></symbol>
+</defs></svg>
+<div class="wrap">
+<header>
+<h1 aria-label="자글자글 움짤 메이커">
+<svg class="brand" viewBox="0 0 232 67" aria-hidden="true">
+<g stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path stroke="#ff852d" stroke-width="5.5" d="M7 14l8 9M3 32l10 2M218 20l8-10m-7 21 10-3"/>
+<g stroke="currentColor" stroke-width="8">
+<g id="letters">
+<path d="M27 17l22-2Q42 36 26 46m15-17 11 13M61 10l2 40m0-22 8-1"/>
+<path d="M83 10l25 2-3 10M78 27l34 1m-29 8 23 1-1 9-22-1-1 10 26 1"/>
+</g>
+<use href="#letters" transform="translate(95 -1) rotate(-2 80 35)"/>
+</g>
+</g></svg>
+</h1>
+<div class="actions">
+<button id="help" aria-label="사용법"><svg><use href="#i-help"/></svg>사용법</button>
+<button class="raised" id="upload"><svg><use href="#i-open"/></svg>이미지 불러오기</button>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" hidden>
+</div>
+</header>
+<main>
+<section class="panel viewer" aria-label="움짤 미리보기">
+<div class="stage checker">
+<div class="filetag"><svg><use href="#i-image"/></svg><span id="filename">예시 이미지</span></div>
+<button id="full" aria-label="크게 보기" title="크게 보기"><svg><use href="#i-full"/></svg></button>
+<canvas id="art" aria-label="선택한 이미지의 움직이는 미리보기"></canvas>
+<div class="drop"><svg><use href="#i-open"/></svg>이미지를 여기에 놓아주세요</div>
+</div>
+<div class="player">
+<button id="play" aria-label="일시정지"><svg><use href="#i-pause"/></svg></button>
+<div id="frames" role="group" aria-label="프레임 선택"></div>
+<button id="compare" aria-label="원본 보기" aria-pressed="false"><svg><use href="#i-compare"/></svg><span>원본 보기</span></button>
+</div>
+</section>
+<section class="panel config" aria-labelledby="heading">
+<div class="line"><h2 id="heading"><svg><use href="#i-adjust"/></svg>효과 설정</h2><button id="reset"><svg><use href="#i-reset"/></svg>초기화</button></div>
+<div class="modes" role="group" aria-label="움직임 스타일">
+<button data-mode="0" aria-pressed="false"><svg viewBox="0 0 64 32"><path d="M4 22C13 8 19 6 30 17S47 29 60 10"/></svg>살랑살랑</button>
+<button data-mode="1" aria-pressed="true"><svg viewBox="0 0 64 32"><path d="M3 20Q14 -3 15 15T27 14Q33 -1 33 16T45 14Q50 1 50 17T61 13"/></svg>자글자글</button>
+<button data-mode="2" aria-pressed="false"><svg viewBox="0 0 64 32"><path d="M3 19l7-6 4 10 7-18 4 22 8-20 3 16 9-18 3 20 7-14 5 7"/></svg>부들부들</button>
+<button data-mode="3" aria-pressed="false"><svg viewBox="0 0 64 32"><path d="M3 26Q14 -17 26 26Q35 -2 43 26Q50 8 59 26"/></svg>됴잉됴잉</button>
+</div>
+<label id="mix" hidden><input type="checkbox" id="jitter">자글자글도 같이 적용</label>
+<div class="setting"><div class="line"><label for="strength">떨림 강도</label><output for="strength" id="power"></output></div><input id="strength" type="range" min="0" max="100" value="40"></div>
+<div class="setting"><div class="line"><label for="speed">재생 속도</label><output for="speed" id="rate"></output></div><input id="speed" type="range" min="1" max="20" value="8"></div>
+<div class="background">
+<div class="line"><span>배경색</span><span id="bgName">투명</span></div>
+<div class="swatches" role="group" aria-label="배경색">
+<button aria-label="투명" title="투명" class="checker" data-color="" aria-pressed="true"></button>
+<button aria-label="흰색" title="흰색" data-color="#ffffff"></button>
+<button aria-label="검정" title="검정" data-color="#252529"></button>
+<button aria-label="분홍" title="분홍" data-color="#ffd5df"></button>
+<button aria-label="노랑" title="노랑" data-color="#ffe699"></button>
+<button aria-label="하늘색" title="하늘색" data-color="#bce3ff"></button>
+<label class="custom" title="직접 선택"><input type="color" aria-label="직접 선택" id="picker" value="#bdabff"></label>
+</div></div>
+<button class="raised" id="save"><svg><use href="#i-save"/></svg><span>GIF 저장하기</span></button>
+</section>
+</main>
+<footer><span><svg><use href="#i-lock"/></svg>이미지는 내 기기에서만 처리돼요.</span><span id="size"></span></footer>
+</div>
+<dialog id="how"><div class="line"><h2>자글자글 사용법</h2><button aria-label="닫기" id="close"><svg><use href="#i-close"/></svg></button></div>
+<p><b>그림 불러오기</b><br>이미지 불러오기를 누르거나 그림을 끌어놓으세요. 복사한 이미지를 붙여넣어도 돼요. PNG, JPG, WebP 등을 지원하며 움직이는 파일은 첫 장만 사용해요.</p>
+<p><b>움직임 만들기</b><br>살랑살랑은 부드럽게 일렁이고, 자글자글은 손으로 여러 번 그린 듯 선이 떨려요. 부들부들은 그림 전체가 흔들려요. 됴잉됴잉은 그림이 꾹 눌렸다가 통통 튀는 효과예요. 자글자글도 같이 적용할 수 있어요. 아래 작은 그림을 누르면 해당 프레임에서 멈춰요.</p>
+<p><b>GIF 저장하기</b><br>그림의 투명한 부분에 배경색을 넣을 수 있어요. 긴 변이 1,600px을 넘으면 비율을 유지해 줄여요. GIF는 최대 256색이고 반투명한 픽셀은 투명 또는 불투명으로 저장돼요.</p>
+<button id="demo">호랑이 예시 다시 보기</button></dialog>
+<div id="message" role="status"></div>
+<script src="motion.js"></script><script src="app.js"></script>
+</body></html>
