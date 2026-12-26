@@ -99,3 +99,13 @@ body.expanded{overflow:hidden}
 #position{font-size:.86rem;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--grey)}
 #gifNote{color:#766351;font-size:.87rem;margin-top:-15px}
 @media(max-width:520px){#timeline{gap:8px}#position{font-size:.8rem}#gifNote{margin-top:-10px}}
+.outputSize{font-weight:700;gap:6px}
+.selectBox{position:relative;min-width:0}
+.selectBox::after{content:'';position:absolute;right:14px;top:42%;height:6px;width:6px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-50%) rotate(45deg);pointer-events:none}
+#resolution{appearance:none;cursor:pointer;font:inherit;font-weight:600;font-size:.88rem;letter-spacing:-.02em;color:var(--ink);border:1.5px solid #ded9d2;border-radius:10px;background:#faf8f5;padding:9px 33px 9px 12px;max-width:100%;min-height:40px}
+#resolution:focus-visible{outline:3px solid #4780da;outline-offset:3px}
+.saveRow{display:flex;gap:10px}
+#save{flex:1}
+#save:disabled{font-size:1rem;transform:none}
+#cancel{border:1.5px solid var(--edge);border-radius:12px;padding:0 13px}
+@media(max-width:365px){#resolution{font-size:.8rem;padding-left:7px}.outputSize{font-size:.88rem}}

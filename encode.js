@@ -1,8 +1,8 @@
-importScripts('motion.js','gif.js?v=3');
+importScripts('motion.js?v=4','gif.js?v=4');
 // A shared adaptive palette avoids color flicker between frames.
-function quantize(src){
+function quantize(bands){
  const bins=new Uint32Array(32768),sums=new Float64Array(32768*3);
- for(let i=0;i<src.length;i+=4){
+ for(const src of bands)for(let i=0;i<src.length;i+=4){
   if(src[i+3]<128)continue;
   const k=((src[i]>>3)<<10)|((src[i+1]>>3)<<5)|(src[i+2]>>3);
   bins[k]++;for(let j=0;j<3;j++)sums[k*3+j]+=src[i+j]
@@ -43,78 +43,109 @@ function quantize(src){
  }
  return {pal,indices}
 }
-function lzw(data){
- const table=new Map(),out=new Uint8Array(data.length*2+20);
- let pos=0,width=9,next=258,bits=0,buffer=0;
- function emit(n){
-  buffer|=n<<bits;bits+=width;
-  while(bits>=8){out[pos++]=buffer&255;buffer>>>=8;bits-=8}
-  if(next===(1<<width)&&width<12)width++
- }
- emit(256);let prefix=data[0];
- for(let i=1;i<data.length;i++){
-  const value=data[i],key=prefix*256+value,found=table.get(key);
-  if(found!==undefined){prefix=found;continue}
-  emit(prefix);
-  if(next<4096)table.set(key,next++);
-  else{emit(256);table.clear();next=258;width=9}
-  prefix=value;
- }
- emit(prefix);emit(257);if(bits)out[pos++]=buffer&255;
- return out.subarray(0,pos)
-}
-function encode({src,w,h,mode,power,fps,bg,jitter}){
- const parts=[],le=n=>[n&255,n>>8],add=(...bytes)=>parts.push(Uint8Array.from(bytes));
- const first=warp(src,w,h,mode,power,0,bg,jitter);
- const {pal,indices}=quantize(mode===3&&bg?first:src);
- parts.push('GIF89a');add(...le(w),...le(h),247,0,0);parts.push(pal);
- add(33,255,11);parts.push('NETSCAPE2.0');add(3,1,0,0,0);
- for(let f=0;f<frameCount(mode);f++){
-  const delay=Math.round(100*(f+1)/fps)-Math.round(100*f/fps);
-  add(33,249,4,9,...le(delay),0,0,44,0,0,0,0,...le(w),...le(h),0,8);
-  const bytes=lzw(indices(f===0?first:warp(src,w,h,mode,power,f,bg,jitter)));
-  const chunks=new Uint8Array(bytes.length+Math.ceil(bytes.length/255)+1);
-  let at=0;for(let i=0;i<bytes.length;i+=255){const chunk=bytes.subarray(i,i+255);chunks[at++]=chunk.length;chunks.set(chunk,at);at+=chunk.length}
-  parts.push(chunks);postMessage({progress:f+1})
- }
- add(59);return new Blob(parts,{type:'image/gif'})
-}
 function preview(gif){
  if(gif.items.length===1){postMessage({single:true});return}
  const delays=gif.items.map(f=>f.delay);
  schedule(delays,3,1,1);
- const scale=Math.min(1,1600/Math.max(gif.width,gif.height));
+
  const ratio=Math.min(1,600/Math.max(gif.width,gif.height),Math.sqrt(11000000/(delays.length*gif.width*gif.height)));
  const w=Math.max(1,Math.round(gif.width*ratio)),h=Math.max(1,Math.round(gif.height*ratio)),images=[];
  for(const pixels of gifPixels(gif,w,h))images.push(pixels.slice());
- postMessage({images,delays,w,h,width:Math.max(1,Math.round(gif.width*scale)),height:Math.max(1,Math.round(gif.height*scale)),reduced:scale<1},images.map(x=>x.buffer))
+ postMessage({images,delays,w,h,width:gif.width,height:gif.height},images.map(x=>x.buffer))
 }
-function animate({buffer,w,h,mode,power,fps,bg,jitter}){
- const gif=readGIF(buffer),plan=schedule(gif.items.map(f=>f.delay),mode,fps,power);
+// Keep the dictionary across row bands. Emit GIF blocks directly into bounded buffers.
+function compress(bands,palette,parts){
+ const table=new Map();
+ let width=9,next=258,bits=0,buffer=0,prefix=-1;
+ let out=new Uint8Array(256*1024),pos=1,header=0;
+ function flush(){
+  parts.push(new Blob([out.subarray(0,pos)]));
+  pos=1;header=0
+ }
+ function emit(n){
+  buffer|=n<<bits;bits+=width;
+  while(bits>=8){
+   out[pos++]=buffer&255;buffer>>>=8;bits-=8;
+   if(pos-header===256){
+    out[header]=255;
+    if(pos===out.length)flush();else header=pos++
+   }
+  }
+  if(next===(1<<width)&&width<12)width++
+ }
+ emit(256);
+ for(const band of bands){
+  const data=palette.indices(band);
+  for(let i=0;i<data.length;i++){
+   const value=data[i];
+   if(prefix<0){prefix=value;continue}
+   const key=prefix*256+value,found=table.get(key);
+   if(found!==undefined){prefix=found;continue}
+   emit(prefix);
+   if(next<4096)table.set(key,next++);
+   else{emit(256);table.clear();next=258;width=9}
+   prefix=value
+  }
+ }
+ emit(prefix);emit(257);
+ if(bits)out[pos++]=buffer&255;
+ out[header]=pos-header-1;
+ if(out[header]){flush();parts.push(Uint8Array.of(0))}
+ else flush()
+}
+// Read narrow strips from the original bitmap, avoiding a full-size canvas.
+function bitmapSource(bitmap,w,h,bg){
+ const canvas=new OffscreenCanvas(w,1);
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ if(!ctx)throw Error('이 기기에서는 저장 크기를 조금 줄여 주세요.');
+ return (start,end)=>{
+  const rows=end-start;
+  if(canvas.height<rows)canvas.height=rows;
+  if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,w,rows)}
+  else ctx.clearRect(0,0,w,rows);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(bitmap,0,-start,w,h);
+  return ctx.getImageData(0,0,w,rows).data
+ }
+}
+function encode({src,bitmap,buffer,w,h,mode,power,fps,bg,jitter}){
  const parts=[],le=n=>[n&255,n>>8],add=(...bytes)=>parts.push(Uint8Array.from(bytes));
+ const gif=buffer?readGIF(buffer):null;
+ const plan=gif?schedule(gif.items.map(f=>f.delay),mode,fps,power):
+  Array.from({length:frameCount(mode)},(_,f)=>({src:0,fx:f,delay:Math.round(100*(f+1)/fps)-Math.round(100*f/fps)}));
+ const iter=gif&&gifPixels(gif,w,h);
+ const rows=Math.max(1,Math.floor(524288/w));
+ let read=bitmap?bitmapSource(bitmap,w,h,bg):null;
+ let last=-1,palette,progress=-1;
+ function* strips(fx,frame){
+  for(let y=0;y<h;y+=rows){
+   const end=Math.min(h,y+rows);
+   yield fx<0?read(y,end):warp(read,w,h,mode,power,fx,bg,jitter,y,end);
+   if(frame>=0){
+    const percent=Math.floor(100*(frame+end/h)/plan.length);
+    if(percent!==progress){progress=percent;postMessage({percent})}
+   }
+  }
+ }
  parts.push('GIF89a');add(...le(w),...le(h),240,0,0,0,0,0,255,255,255);
  add(33,255,11);parts.push('NETSCAPE2.0');add(3,1,0,0,0);
- const iter=gifPixels(gif,w,h);
- let last=-1,src,palette,total=0;
  for(let k=0;k<plan.length;k++){
   const {src:i,fx,delay}=plan[k];
-  if(last!==i){src=solid(iter.next().value,bg);last=i;palette=null}
-  const data=warp(src,w,h,mode,power,fx,bg,jitter);
-  if(!palette)palette=quantize(mode===3&&bg?data:src);
+  if(i!==last){
+   if(iter)src=iter.next().value;
+   if(!bitmap)read=(a,b)=>solid(src.subarray(a*w*4,b*w*4),gif?bg:'');
+   palette=quantize(strips(mode===3&&bg?fx:-1,-1));last=i
+  }
   add(33,249,4,9,...le(delay),0,0,44,0,0,0,0,...le(w),...le(h),135);
   parts.push(palette.pal);add(8);
-  const bytes=lzw(palette.indices(data));
-  total+=bytes.length+768;
-  if(total>150000000)throw Error('저장할 GIF가 너무 커요. 짧거나 작은 움짤로 시도해 주세요.');
-  const chunks=new Uint8Array(bytes.length+Math.ceil(bytes.length/255)+1);
-  let at=0;for(let i=0;i<bytes.length;i+=255){const chunk=bytes.subarray(i,i+255);chunks[at++]=chunk.length;chunks.set(chunk,at);at+=chunk.length}
-  parts.push(chunks);postMessage({progress:k+1,count:plan.length})
+  compress(strips(fx,k),palette,parts)
  }
  add(59);return new Blob(parts,{type:'image/gif'})
 }
 self.onmessage=({data})=>{
  try{
   if(data.preview){preview(readGIF(data.buffer));return}
-  postMessage({blob:data.buffer?animate(data):encode(data)})
+  postMessage({blob:encode(data)})
  }catch(e){postMessage({error:e.message})}
+ finally{data.bitmap?.close()}
 }

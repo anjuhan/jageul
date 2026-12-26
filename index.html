@@ -7,7 +7,7 @@
 <title>자글자글 · 손그림 움짤 메이커</title>
 <meta name="description" content="그림 한 장에 자글자글 떨리거나 됴잉됴잉 튀는 효과를 넣고 투명 GIF로 저장해 보세요.">
 <link rel="icon" href="spark.svg">
-<link rel="stylesheet" href="ui.css?v=3">
+<link rel="stylesheet" href="ui.css?v=4">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -85,7 +85,11 @@
 <button aria-label="하늘색" title="하늘색" data-color="#bce3ff"></button>
 <label class="custom" title="직접 선택"><input type="color" aria-label="직접 선택" id="picker" value="#bdabff"></label>
 </div></div>
-<button class="raised" id="save"><svg><use href="#i-save"/></svg><span>GIF 저장하기</span></button>
+<div class="line outputSize">
+<label for="resolution">저장 크기</label>
+<div class="selectBox"><select id="resolution" aria-label="GIF 저장 크기"></select></div>
+</div>
+<div class="saveRow"><button class="raised" id="save"><svg><use href="#i-save"/></svg><span>GIF 저장하기</span></button><button id="cancel" hidden>취소</button></div>
 </section>
 </main>
 <footer><span><svg><use href="#i-lock"/></svg>이미지는 내 기기에서만 처리돼요.</span><span id="size"></span></footer>
@@ -93,8 +97,8 @@
 <dialog id="how"><div class="line"><h2>자글자글 사용법</h2><button aria-label="닫기" id="close"><svg><use href="#i-close"/></svg></button></div>
 <p><b>그림 불러오기</b><br>이미지 불러오기를 누르거나 그림을 끌어놓으세요. 복사한 이미지를 붙여넣어도 돼요. GIF 움짤은 원래 움직임과 재생 시간을 유지해요. PNG, JPG, WebP 등은 첫 장을 사용해요.</p>
 <p><b>움직임 만들기</b><br>살랑살랑은 부드럽게 일렁이고, 자글자글은 손으로 여러 번 그린 듯 선이 떨려요. 부들부들은 그림 전체가 흔들려요. 됴잉됴잉은 그림이 꾹 눌렸다가 통통 튀는 효과예요. 자글자글도 같이 적용할 수 있어요. 아래 작은 그림이나 재생 막대로 한 장면을 골라 보세요. GIF에서는 효과 속도만 바뀌고 원래 움직임의 속도는 그대로예요.</p>
-<p><b>GIF 저장하기</b><br>그림의 투명한 부분에 배경색을 넣을 수 있어요. 긴 변이 1,600px을 넘으면 비율을 유지해 줄여요. GIF는 최대 256색이고 반투명한 픽셀은 투명 또는 불투명으로 저장돼요.</p>
+<p><b>GIF 저장하기</b><br>그림의 투명한 부분에 배경색을 넣을 수 있어요. 저장 크기는 원본이 기본이에요. 큰 그림은 시간이 걸릴 수 있어요. 필요하면 75%, 50%, 25% 또는 긴 변 1,600px로 줄여 보세요. 미리보기는 가볍게 줄여서 보여줘요. GIF는 최대 256색이고 반투명한 픽셀은 투명 또는 불투명으로 저장돼요.</p>
 <button id="demo">호랑이 예시 다시 보기</button></dialog>
 <div id="message" role="status"></div>
-<script src="motion.js"></script><script src="gif.js?v=3"></script><script src="app.js?v=3"></script>
+<script src="motion.js?v=4"></script><script src="gif.js?v=4"></script><script src="app.js?v=4"></script>
 </body></html>

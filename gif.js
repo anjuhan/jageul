@@ -14,7 +14,7 @@ function readGIF(buffer){
  check(/^GIF8[79]a$/.test(String.fromCharCode(...take(6))));
  const width=word(),height=word(),flags=byte(),background=byte();byte();
  check(width&&height);
- if(width*height>16777216)throw Error('GIF 해상도가 너무 커요. 크기를 줄여 주세요.');
+ if(width*height>64000000)throw Error('GIF 해상도가 너무 커요. 크기를 줄여 주세요.');
  const global=palette(flags),items=[];let gce={},pixels=0;
  while(p<a.length){
   const type=byte();if(type===59)break;
@@ -29,7 +29,7 @@ function readGIF(buffer){
   }
   check(type===44);
   const x=word(),y=word(),w=word(),h=word(),bits=byte(),colors=palette(bits)||global,min=byte();
-  check(w&&h&&colors&&min>=1&&min<=8&&w*h<=16777216);
+  check(w&&h&&colors&&min>=1&&min<=8&&w*h<=64000000);
   pixels+=w*h;
   if(items.length>=1200||pixels>600000000)throw Error('GIF가 너무 길어요. 길이나 해상도를 줄여 주세요.');
   items.push({x,y,w,h,colors,min,data:blocks(),interlace:bits&64,dispose:0,delay:10,clear:-1,...gce});
@@ -95,7 +95,7 @@ function* composite(gif){
 function* gifPixels(gif,w,h){
  const W=gif.width,H=gif.height;
  let input,output;
- if((w!==W||h!==H)&&typeof OffscreenCanvas!=='undefined'){
+ if(W*H<=8000000&&(w!==W||h!==H)&&typeof OffscreenCanvas!=='undefined'){
   input=new OffscreenCanvas(W,H).getContext('2d');
   output=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});
   output.imageSmoothingQuality='high'

@@ -44,11 +44,11 @@ async function openGif(blob,key){
   $('#filename').textContent=name;notice(msg||'GIF를 열지 못했어요. 다른 파일을 골라 주세요.')
  };
  try{
-  if(blob.size>80*1024*1024){error('80MB 이하의 GIF를 골라 주세요.');return}
+  if(blob.size>256*1024*1024){error('256MB 이하의 GIF를 골라 주세요.');return}
   $('#filename').textContent='GIF 읽는 중…';
   const buffer=await blob.arrayBuffer();
   if(key!==revision)return;
-  reader=new Worker('encode.js?v=3');
+  reader=new Worker('encode.js?v=4');
   reader.onerror=()=>error();
   reader.onmessage=({data})=>{
    if(key!==revision)return;
@@ -59,7 +59,7 @@ async function openGif(blob,key){
    toggleMovie(data);pic=blob;w=data.width;h=data.height;
    name=blob.name;playing=true;viewer.classList.remove('sample');
    $('#filename').textContent=name;
-   if(data.reduced)notice('긴 변을 1,600px로 맞췄어요.');
+   setSizes();
    refresh()
   };
   reader.postMessage({preview:true,buffer},[buffer])
@@ -81,7 +81,7 @@ function pixels(width,height){
  const c=canvas.getContext('2d',{willReadFrequently:true});
  if(bg){c.fillStyle=bg;c.fillRect(0,0,width,height)}
  c.imageSmoothingQuality='high';c.drawImage(pic,0,0,width,height);
- return c.getImageData(0,0,width,height)
+ const data=c.getImageData(0,0,width,height);canvas.width=canvas.height=1;return data
 }
 function paint(){
  if(!movie&&!frames.length)return;
@@ -145,13 +145,12 @@ function loadPicture(blob,single=false){
  img.onload=()=>{
   if(blob)URL.revokeObjectURL(url);
   if(key!==revision)return;
-  const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
-  w=Math.max(1,Math.round(img.naturalWidth*scale));h=Math.max(1,Math.round(img.naturalHeight*scale));
+  w=img.naturalWidth;h=img.naturalHeight;
   toggleMovie(null);pic=img;name=blob?blob.name:'예시 이미지';index=0;original=false;
   playing=blob?true:!matchMedia('(prefers-reduced-motion: reduce)').matches;
   viewer.classList.toggle('sample',!blob);
   $('#filename').textContent=name;
-  if(scale<1)notice('긴 변을 1,600px로 맞췄어요.');
+  setSizes();
   refresh()
  };
  img.onerror=()=>{if(blob)URL.revokeObjectURL(url);if(key===revision)notice('그림을 읽을 수 없어요. 다른 이미지를 골라 주세요.')};
@@ -206,30 +205,60 @@ $('#reset').onclick=()=>{speed.value=8;strength.value=40;jitter.checked=false;sl
 $('#help').onclick=()=>$('#how').showModal();
 $('#close').onclick=()=>$('#how').close();
 $('#demo').onclick=()=>{$('#how').close();loadPicture()};
+const resolution=$('#resolution'),cancel=$('#cancel');
+function setSizes(){
+ resolution.replaceChildren();
+ const sizes=[[1,'원본'],[.75,'75%'],[.5,'50%'],[.25,'25%']];
+ const longest=Math.max(w,h);
+ if(longest>1600)sizes.push([1600/longest,'축소']);
+ const seen=new Set();
+ for(const [scale,label] of sizes.sort((a,b)=>b[0]-a[0])){
+  const x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale));
+  const id=x+'x'+y;
+  if(seen.has(id)||Math.max(x,y)>65535)continue;
+  resolution.add(new Option(label+' · '+x+' × '+y+' px',id));seen.add(id)
+ }
+ if(longest>65535)notice('GIF 한 변의 최대 길이는 65,535px이에요. 저장 크기를 확인해 주세요.')
+}
 save.onclick=async()=>{
- if(!pic||save.disabled)return;
- save.disabled=true;const title=save.querySelector('span');title.textContent='GIF 만드는 중…';
- let worker;
- const finish=()=>{worker?.terminate();save.disabled=false;title.textContent='GIF 저장하기'};
- const fail=()=>{finish();notice('저장에 실패했어요. 작은 이미지로 다시 시도해 주세요.')};
+ if(!pic||save.disabled||!resolution.value)return;
+ if(reader){notice('움짤을 다 읽은 뒤 저장해 주세요.');return}
+ const [width,height]=resolution.value.split('x').map(Number);
+ const options={w:width,h:height,mode,bg,jitter:jitter.checked,power:+strength.value,fps:+speed.value};
+ const filename=(name==='예시 이미지'?'호랑이':name.replace(/.[^.]+$/,''))+'_'+['살랑살랑','자글자글','부들부들',jitter.checked?'됴잉됴잉_자글자글':'됴잉됴잉'][mode]+'.gif';
+ let worker,done=false;
+ const title=save.querySelector('span');
+ save.disabled=resolution.disabled=true;cancel.hidden=false;title.textContent='저장 준비 중…';
+ const finish=()=>{
+  done=true;worker?.terminate();save.disabled=resolution.disabled=false;
+  title.textContent='GIF 저장하기';cancel.hidden=true;cancel.onclick=null
+ };
+ cancel.onclick=()=>{finish();notice('저장을 취소했어요.')};
+ const fail=()=>{if(!done){finish();notice('저장하지 못했어요. 저장 크기를 줄여 다시 시도해 주세요.')}};
  try{
-  const count=frameCount(mode);
-  const filename=(name==='예시 이미지'?'호랑이':name.replace(/\.[^.]+$/,''))+'_'+['살랑살랑','자글자글','부들부들',jitter.checked?'됴잉됴잉_자글자글':'됴잉됴잉'][mode]+'.gif';
-  worker=new Worker('encode.js?v=3');worker.onerror=fail;
+  worker=new Worker('encode.js?v=4');worker.onerror=fail;
   worker.onmessage=({data})=>{
-   if(data.error){finish();notice(data.error);return}
-   if(data.progress){title.textContent='GIF 만드는 중 '+data.progress+' / '+(data.count||count);return}
+   if(done)return;
+   if(data.error){fail();return}
+   if(data.percent!==undefined){title.textContent='GIF 만드는 중 '+data.percent+'%';return}
    const a=document.createElement('a'),url=URL.createObjectURL(data.blob);
    a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),60000);finish();notice('GIF를 만들었어요. 다운로드를 확인해 주세요.')
+   setTimeout(()=>URL.revokeObjectURL(url),60000);finish();notice(width+' × '+height+' px GIF를 만들었어요.')
   };
   if(movie){
-   const options={w,h,mode,bg,jitter:jitter.checked,power:+strength.value,fps:+speed.value};
    const buffer=await movie.blob.arrayBuffer();
-   worker.postMessage({...options,buffer},[buffer]);return
+   if(!done)worker.postMessage({...options,buffer},[buffer]);return
   }
-  const src=pixels(w,h).data;
-  worker.postMessage({src,w,h,mode,bg,jitter:jitter.checked,power:+strength.value,fps:+speed.value},[src.buffer])
+  const input=pic;
+  if(typeof createImageBitmap==='function'&&typeof OffscreenCanvas!=='undefined'){
+   try{
+    const bitmap=await createImageBitmap(input);
+    if(done){bitmap.close();return}
+    worker.postMessage({...options,bitmap},[bitmap]);return
+   }catch(e){if(input!==pic||done){fail();return}}
+  }
+  const src=pixels(width,height).data;
+  worker.postMessage({...options,src},[src.buffer])
  }catch{fail()}
 };
 sliders();background("");loadPicture();
