@@ -27,6 +27,16 @@
 #pairStatus{font-size:.87rem;color:var(--grey);min-height:1.4em;margin:12px 0 8px;overflow-wrap:anywhere}
 #pairPreview{min-height:96px;padding:12px;display:flex;align-items:center;justify-content:center;border:1px solid var(--edge);border-radius:12px;overflow:hidden}
 #pairImage{max-width:100%;max-height:300px;object-fit:contain}
+#pairDialog .pair-list-head{font-size:.88rem;margin-bottom:8px;color:var(--grey)}
+#pairClear{font-size:.82rem;color:var(--grey);padding:5px}
+#pairList{display:flex;flex-direction:column;gap:6px;max-height:205px;overflow:auto}
+.pair-item{display:flex;align-items:center;gap:6px;border:1px solid var(--edge);border-radius:10px;padding:6px 8px;min-width:0;background:#fffbf5}
+.pair-num{font-size:.8rem;color:var(--grey);min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
+.pair-name{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.88rem;min-width:0}
+.pair-item button{height:29px;min-width:29px;border-radius:7px;background:#f3eee6;font-size:1.05rem}
+#pairAdd{flex-direction:row;align-items:center;justify-content:center;width:100%;margin:10px 0 15px;text-align:center}
+.pair-layout{margin:12px 0 14px;gap:10px}
+#pairCols{font:inherit;font-size:.88rem;color:var(--ink);background:#faf8f5;border:1px solid var(--edge);padding:8px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -110,7 +120,7 @@
 <div class="selectBox"><select id="resolution" aria-label="GIF 저장 크기"></select></div>
 </div>
 <div class="saveRow"><button class="raised" id="save"><svg><use href="#i-save"/></svg><span>GIF 저장하기</span></button><button id="cancel" hidden>취소</button></div>
-<button id="pairOpen"><svg><use href="#i-compare"/></svg>페어 움짤 합치기</button>
+<button id="pairOpen"><svg><use href="#i-compare"/></svg>페어 · 다인 움짤 합치기</button>
 </section>
 </main>
 <footer><span><svg><use href="#i-lock"/></svg>이미지는 내 기기에서만 처리돼요.</span><span id="size"></span></footer>
@@ -121,69 +131,93 @@
 <p><b>GIF 저장하기</b><br>그림의 투명한 부분에 배경색을 넣을 수 있어요. 저장 크기는 원본이 기본이에요. 큰 그림은 시간이 걸릴 수 있어요. 필요하면 75%, 50%, 25% 또는 긴 변 1,600px로 줄여 보세요. 미리보기는 가볍게 줄여서 보여줘요. GIF는 최대 256색이고 반투명한 픽셀은 투명 또는 불투명으로 저장돼요.</p>
 <button id="demo">호랑이 예시 다시 보기</button></dialog>
 <dialog id="pairDialog">
-<div class="line"><h2>페어 움짤 합치기</h2><button id="pairClose" aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
-<p>같은 프레임 수의 GIF 두 장을 좌우로 이어 붙여요. 원본 움직임과 투명 배경은 그대로 유지돼요.</p>
-<div class="pair-files"><button class="pair-choice" id="pairChooseA"><small>왼쪽 GIF</small><span id="pairNameA">GIF 선택</span></button><button class="pair-choice" id="pairChooseB"><small>오른쪽 GIF</small><span id="pairNameB">GIF 선택</span></button></div>
-<input type="file" id="pairA" accept=".gif,image/gif" hidden><input type="file" id="pairB" accept=".gif,image/gif" hidden>
-<button id="pairSwap">⇄ 좌우 바꾸기</button>
+<div class="line"><h2>페어 · 다인 움짤 합치기</h2><button id="pairClose" aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
+<p>같은 프레임 수의 GIF를 최대 20장까지 이어 붙여요. 원본 움직임과 투명 배경은 그대로 유지돼요.</p>
+<div class="line pair-list-head"><strong id="pairCount">0 / 20장</strong><button id="pairClear" disabled>전체 지우기</button></div>
+<div id="pairList" aria-label="합칠 GIF 순서"></div>
+<input type="file" id="pairFiles" accept=".gif,image/gif" multiple hidden>
+<button class="pair-choice" id="pairAdd"><svg><use href="#i-open"/></svg>＋ GIF 추가하기</button>
+<div class="line pair-layout"><label for="pairCols">줄당 배치</label><select id="pairCols"><option value="0">한 줄로 나열</option><option value="2">2장씩</option><option value="3">3장씩</option><option value="4">4장씩</option><option value="5">5장씩</option><option value="6">6장씩</option></select></div>
 <div class="line"><label for="pairGap">사이 간격</label><output id="pairGapValue">0 px</output></div>
 <input id="pairGap" type="range" min="0" max="500" value="0" style="--value:0%">
-<button id="pairMerge">움짤 합치기</button>
+<button id="pairMerge" disabled>움짤 합치기</button>
 <div id="pairStatus" role="status" aria-live="polite"></div>
-<div id="pairPreview" class="checker" hidden><img id="pairImage" alt="합쳐진 페어 움짤"></div>
+<div id="pairPreview" class="checker" hidden><img id="pairImage" alt="합쳐진 다인 움짤"></div>
 <button id="pairDownload" hidden><svg><use href="#i-save"/></svg>합본 GIF 저장하기</button>
 </dialog>
 <div id="message" role="status"></div>
 <script src="motion.js?v=4"></script><script src="gif.js?v=4"></script><script src="app.js?v=4"></script>
 <script>(()=>{
- const dialog=document.querySelector('#pairDialog'),inputs=[document.querySelector('#pairA'),document.querySelector('#pairB')];
- const labels=[document.querySelector('#pairNameA'),document.querySelector('#pairNameB')];
- const choose=[document.querySelector('#pairChooseA'),document.querySelector('#pairChooseB')];
- const gap=document.querySelector('#pairGap'),merge=document.querySelector('#pairMerge'),download=document.querySelector('#pairDownload'),swap=document.querySelector('#pairSwap'),preview=document.querySelector('#pairPreview'),img=document.querySelector('#pairImage'),status=document.querySelector('#pairStatus');
- let files=[null,null],worker=null,url=null,revision=0;
+ const $p=s=>document.querySelector(s);
+ const dialog=$p('#pairDialog'),input=$p('#pairFiles'),list=$p('#pairList'),gap=$p('#pairGap'),cols=$p('#pairCols'),merge=$p('#pairMerge'),download=$p('#pairDownload'),preview=$p('#pairPreview'),img=$p('#pairImage'),status=$p('#pairStatus');
+ let files=[],worker=null,url=null,revision=0,busy=false;
  function clearResult(){
-  revision++;worker?.terminate();worker=null;
+  revision++;worker?.terminate();worker=null;busy=false;
   if(url)URL.revokeObjectURL(url);url=null;img.removeAttribute('src');preview.hidden=true;
   download.hidden=true;status.textContent='';merge.textContent='움짤 합치기';
  }
+ function edit(fn){clearResult();fn();refresh()}
  function refresh(){
-  labels.forEach((x,i)=>x.textContent=files[i]?.name||'GIF 선택');
-  merge.disabled=!files.every(Boolean);swap.disabled=!files.every(Boolean);
+  $p('#pairCount').textContent=files.length+' / 20장';
+  merge.disabled=busy||files.length<2;
+  $p('#pairAdd').disabled=files.length>=20;
+  $p('#pairClear').disabled=!files.length;
+  list.replaceChildren();
+  files.forEach((f,i)=>{
+   const row=document.createElement('div');row.className='pair-item';
+   const num=document.createElement('span');num.className='pair-num';num.textContent=i+1;
+   const name=document.createElement('span');name.className='pair-name';name.textContent=f.name;name.title=f.name;
+   row.append(num,name);
+   for(const [label,glyph,disabled,fn] of [
+    ['앞으로 이동','↑',i===0,()=>{[files[i-1],files[i]]=[files[i],files[i-1]]}],
+    ['뒤로 이동','↓',i===files.length-1,()=>{[files[i],files[i+1]]=[files[i+1],files[i]]}],
+    ['삭제','×',false,()=>files.splice(i,1)]
+   ]){
+    const b=document.createElement('button');b.textContent=glyph;b.title=label;b.setAttribute('aria-label',(i+1)+'번 GIF '+label);b.disabled=disabled;b.onclick=()=>edit(fn);row.append(b);
+   }
+   list.append(row);
+  });
  }
- inputs.forEach((input,i)=>{
-  choose[i].onclick=()=>input.click();
-  input.onchange=()=>{if(!input.files.length)return;clearResult();files[i]=input.files[0];input.value='';refresh()};
- });
- gap.oninput=()=>{gap.style.setProperty('--value',gap.value/5+'%');document.querySelector('#pairGapValue').textContent=gap.value+' px';clearResult();refresh()};
- swap.onclick=()=>{clearResult();files.reverse();refresh()};
- document.querySelector('#pairOpen').onclick=()=>dialog.showModal();
- document.querySelector('#pairClose').onclick=()=>dialog.close();
+ function addFiles(incoming){
+  const valid=Array.from(incoming).filter(f=>f.type==='image/gif'||/\.gif$/i.test(f.name));
+  if(!valid.length){status.textContent='GIF 파일을 선택해 주세요.';return}
+  const room=20-files.length;
+  edit(()=>files.push(...valid.slice(0,room)));
+  if(valid.length>room)status.textContent='최대 20장까지 추가할 수 있어요.';
+ }
+ $p('#pairAdd').onclick=()=>input.click();
+ input.onchange=()=>{if(input.files.length)addFiles(input.files);input.value=''};
+ $p('#pairClear').onclick=()=>edit(()=>files=[]);
+ gap.oninput=()=>{gap.style.setProperty('--value',gap.value/5+'%');$p('#pairGapValue').textContent=gap.value+' px';edit(()=>{})};
+ cols.onchange=()=>edit(()=>{});
+ $p('#pairOpen').onclick=()=>dialog.showModal();
+ $p('#pairClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{if(!url){clearResult();refresh()}});
- dialog.addEventListener('dragover',e=>e.stopPropagation());
- dialog.addEventListener('drop',e=>e.stopPropagation());
- dialog.addEventListener('paste',e=>e.stopPropagation());
+ dialog.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation()});
+ dialog.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();addFiles(e.dataTransfer.files)});
+ dialog.addEventListener('paste',e=>{e.stopPropagation();if(e.clipboardData.files.length){e.preventDefault();addFiles(e.clipboardData.files)}});
  merge.onclick=async()=>{
-  if(!files.every(Boolean))return;
-  clearResult();const key=revision;merge.disabled=true;status.textContent='원본 GIF 읽는 중…';
+  if(files.length<2||busy)return;
+  clearResult();const key=revision;busy=true;refresh();status.textContent='원본 GIF 읽는 중…';
+  const fail=message=>{if(key!==revision)return;worker?.terminate();worker=null;busy=false;status.textContent=message;refresh()};
   try{
    const buffers=await Promise.all(files.map(f=>f.arrayBuffer()));
    if(key!==revision)return;
-   worker=new Worker('pair-worker.js?v=1');
-   const fail=message=>{if(key!==revision)return;worker?.terminate();worker=null;status.textContent=message;refresh();merge.textContent='움짤 합치기'};
+   worker=new Worker('pair-worker.js?v=2');
    worker.onerror=()=>fail('합치지 못했어요. 파일이나 크기를 확인해 주세요.');
    worker.onmessage=({data})=>{
     if(key!==revision)return;
     if(data.error){fail(data.error);return}
     if(data.percent!==undefined){status.textContent='합치는 중 '+data.percent+'%';return}
-    worker.terminate();worker=null;
+    worker.terminate();worker=null;busy=false;
     url=URL.createObjectURL(data.blob);img.src=url;preview.hidden=false;download.hidden=false;
-    status.textContent=data.w+' × '+data.h+' px · '+data.n+'프레임 · '+data.duration.toFixed(2)+'초'+(data.same?' · 원본 속도 유지':' · 원본 지연시간이 달라 12 FPS로 통일');
+    status.textContent=data.count+'장 · '+data.w+' × '+data.h+' px · '+data.n+'프레임 · '+data.duration.toFixed(2)+'초'+(data.same?' · 원본 속도 유지':' · 원본 지연시간이 달라 12 FPS로 통일');
     refresh();
    };
-   worker.postMessage({buffers,gap:+gap.value},buffers);
-  }catch(e){if(key===revision){status.textContent='GIF를 읽지 못했어요.';refresh()}}
+   worker.postMessage({buffers,gap:+gap.value,cols:+cols.value},buffers);
+  }catch(e){fail('GIF를 읽지 못했어요.')}
  };
- download.onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='자글자글_페어.gif';document.body.append(a);a.click();a.remove()};
+ download.onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='자글자글_'+files.length+'인_합본.gif';document.body.append(a);a.click();a.remove()};
  refresh();
 })();</script>
 </body></html>
